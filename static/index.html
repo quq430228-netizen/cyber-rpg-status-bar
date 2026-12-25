@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>赛博 RPG 状态栏 v2.1 — SSR 勇者面板提炼器</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="stage-bg" aria-hidden="true">
+    <div class="bg-orb bg-orb-violet"></div>
+    <div class="bg-orb bg-orb-cyan"></div>
+    <div class="bg-orb bg-orb-gold"></div>
+    <div class="bg-grid-floor"></div>
+  </div>
+
+  <!-- Top HUD Bar -->
+  <header class="hud-bar">
+    <div class="hud-brand">
+      <div class="brand-emblem" aria-hidden="true">
+        <svg viewBox="0 0 36 36" fill="none">
+          <defs>
+            <linearGradient id="brandPrism" x1="4" y1="2" x2="32" y2="34">
+              <stop offset="0%" stop-color="#22d3ee" />
+              <stop offset="50%" stop-color="#8b5cf6" />
+              <stop offset="100%" stop-color="#f59e0b" />
+            </linearGradient>
+          </defs>
+          <polygon points="18,2 32,10 32,26 18,34 4,26 4,10" fill="url(#brandPrism)" fill-opacity="0.22" stroke="url(#brandPrism)" stroke-width="2" />
+          <polygon points="18,7 26,12 26,24 18,29 10,24 10,12" fill="url(#brandPrism)" fill-opacity="0.38" stroke="#e0f2fe" stroke-width="1.2" />
+          <polygon points="18,12 22,18 18,24 14,18" fill="#fef08a" />
+        </svg>
+      </div>
+      <div class="brand-meta">
+        <div class="brand-title-row">
+          <span class="brand-title">赛博 RPG 状态栏</span>
+          <span class="brand-ver">v2.1</span>
+        </div>
+        <span class="brand-sub">CYBER-ARCANE STATUS FORGE</span>
+      </div>
+      <div class="hud-level-pill" id="hudLevelPill" title="全局勇者等级（完成任务获得 XP）">
+        <span class="lv-gem" aria-hidden="true">◆</span>
+        <span class="lv-tag" id="hudLvTag">LV.1</span>
+        <span class="lv-sep"></span>
+        <span class="lv-xp" id="hudLvXp">0 / 200 XP</span>
+      </div>
+    </div>
+
+    <div class="hud-controls">
+      <div class="control-group" title="选择点评 NPC 人设">
+        <span class="cg-label">NPC</span>
+        <select id="npcSelect" class="hud-select" aria-label="选择 NPC 人设"></select>
+      </div>
+
+      <div class="mode-switch" role="tablist" aria-label="运行模式">
+        <button type="button" class="mode-btn active" data-mode="offline">本地引擎</button>
+        <button type="button" class="mode-btn" data-mode="bridge">Edge 免 Key</button>
+        <button type="button" class="mode-btn" data-mode="api">API 极速</button>
+      </div>
+
+      <button type="button" class="hud-btn" id="btnOpenApi" title="配置 API Key（仅存本机浏览器）">
+        <svg class="btn-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 2v2m0 12v2M2 10h2m12 0h2m-2.9-5.7l-1.4 1.4M5.7 14.3l-1.4 1.4m0-11.4l1.4 1.4m8.6 8.6l1.4 1.4" stroke-linecap="round"/></svg>
+        <span>API</span>
+      </button>
+      <button type="button" class="hud-btn" id="btnSoundToggle" title="开启/关闭音效">🔊 音效</button>
+      <button type="button" class="hud-btn" id="btnOpenArchives" title="查看已保存的状态快照">
+        <svg class="btn-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H16v14H6.5A2.5 2.5 0 0 0 4 18.5v-14z"/><path d="M4 16h12"/></svg>
+        <span>档案</span><span class="badge-count" id="archiveCount">0</span>
+      </button>
+      <button type="button" class="hud-btn hud-btn-gold" id="btnOpenPoster" title="生成可下载的勇者状态海报">
+        <svg class="btn-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="M4 14l4-3 3 2.5 3-3.5 3 4"/></svg>
+        <span>勇者海报</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Inline Error / Status Banner -->
+  <div id="alertBanner" class="alert-banner hidden" role="alert">
+    <span id="alertText"></span>
+    <button type="button" class="alert-close" id="btnAlertClose" aria-label="关闭提示">✕</button>
+  </div>
+
+  <!-- Top-Center Non-Overlapping Toast Stack -->
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <!-- Main 3-Column Dashboard -->
+  <main class="dashboard">
+    <!-- Left Column: Fragment Forge -->
+    <section class="panel panel-forge hud-card">
+      <div class="panel-head">
+        <div class="panel-title-wrap">
+          <svg class="sec-ico cyan" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 3h6m-4 0v4l-4 7a2 2 0 0 0 1.7 3h6.6a2 2 0 0 0 1.7-3l-4-7V3"/><path d="M6.5 13h7" stroke-linecap="round"/></svg>
+          <h2>碎片熔炉</h2>
+        </div>
+        <span class="panel-sub">待办 / 聊天 / 笔记</span>
+      </div>
+
+      <div class="forge-tools">
+        <button type="button" class="mini-btn" id="btnPaste">📋 粘贴</button>
+        <button type="button" class="mini-btn mini-btn-accent" id="btnSample">🎲 换样本</button>
+        <button type="button" class="mini-btn mini-btn-ghost" id="btnClear">🧹 清空</button>
+      </div>
+
+      <div class="hero-name-row">
+        <label for="heroNameInput">勇者名号</label>
+        <input id="heroNameInput" type="text" maxlength="16" placeholder="无名冒险者" />
+      </div>
+
+      <div class="mood-pills" id="moodPills" aria-label="当前状态修正"></div>
+
+      <div class="textarea-wrap">
+        <textarea
+          id="rawInput"
+          maxlength="3000"
+          placeholder="把今天杂乱的微信聊天、老板需求、待办清单、熬夜碎碎念直接甩进来……&#10;&#10;例：&#10;老板：下午三点前发我复盘 PPT&#10;- 修登录页白屏 Bug&#10;- 下楼取两个快递&#10;- 昨晚没睡好疯狂想喝奶茶摸鱼……"
+        ></textarea>
+        <div class="textarea-foot">
+          <span id="sampleHint">Ctrl + Enter 立即提炼</span>
+          <span id="charCount">0 / 3000</span>
+        </div>
+      </div>
+
+      <button type="button" class="btn-forge" id="btnAnalyze">
+        <span class="forge-bolt" aria-hidden="true">⚡</span>
+        <span id="btnAnalyzeText">注入碎片 · 提炼勇者状态</span>
+      </button>
+
+      <!-- Persistent Growth Card -->
+      <div class="growth-box">
+        <div class="growth-head">
+          <span class="growth-title">🏅 公会成长档案</span>
+          <span class="growth-stats" id="growthStats">已讨伐 0 项</span>
+        </div>
+        <div class="xp-bar-track">
+          <div class="xp-bar-fill" id="growthXpFill" style="width: 0%"></div>
+        </div>
+        <div class="achievement-row" id="achievementRow"></div>
+      </div>
+    </section>
+
+    <!-- Center Column: Cyber Hero Status Panel -->
+    <section class="panel panel-status hud-card">
+      <!-- Awakening Altar Welcome State -->
+      <div class="status-empty-overlay" id="statusPlaceholder">
+        <div class="altar-crest" aria-hidden="true">
+          <svg viewBox="0 0 180 180" fill="none">
+            <defs>
+              <linearGradient id="crestGrad" x1="20" y1="20" x2="160" y2="160">
+                <stop offset="0%" stop-color="#22d3ee" />
+                <stop offset="50%" stop-color="#a855f7" />
+                <stop offset="100%" stop-color="#fbbf24" />
+              </linearGradient>
+              <radialGradient id="crestCore" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#a855f7" stop-opacity="0.55" />
+                <stop offset="55%" stop-color="#22d3ee" stop-opacity="0.18" />
+                <stop offset="100%" stop-color="#060913" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <circle cx="90" cy="90" r="82" fill="url(#crestCore)" />
+            <circle cx="90" cy="90" r="72" stroke="url(#crestGrad)" stroke-width="1.5" stroke-dasharray="8 6" class="spin-slow" />
+            <circle cx="90" cy="90" r="56" stroke="rgba(251,191,36,0.45)" stroke-width="1.2" stroke-dasharray="3 5" class="spin-rev" />
+            <polygon points="90,26 144,122 36,122" stroke="url(#crestGrad)" stroke-width="1.6" fill="rgba(168,85,247,0.06)" />
+            <polygon points="90,154 36,58 144,58" stroke="rgba(34,211,238,0.65)" stroke-width="1.4" fill="rgba(34,211,238,0.05)" />
+            <circle cx="90" cy="90" r="22" fill="rgba(15,23,42,0.85)" stroke="#fbbf24" stroke-width="2" />
+            <polygon points="90,74 97,90 90,106 83,90" fill="#fde047" />
+          </svg>
+        </div>
+        <span class="altar-kicker">AWAKENING ALTAR · 勇者觉醒祭坛</span>
+        <h3>将现实碎片锻造为你的今日角色面板</h3>
+        <p class="altar-desc">支持粘贴杂乱待办、聊天记录或深夜碎碎念，自动生成专属立绘、四维状态槽、六维能力雷达与毒舌 NPC 点评。</p>
+        <div class="altar-classes">
+          <span>💻 代码术士</span>
+          <span>📜 学术法师</span>
+          <span>⚔️ 职场圣骑</span>
+          <span>🐟 摸鱼潜行</span>
+          <span>🧪 灵感炼金</span>
+        </div>
+        <button type="button" class="btn-summon" id="btnQuickDemo">
+          <span>✨ 一键召唤演示勇者</span>
+        </button>
+      </div>
+
+      <!-- Active Status Sheet -->
+      <div class="status-content" id="statusContent">
+        <div class="hero-header">
+          <div class="hero-avatar-stage">
+            <div class="avatar-ring" aria-hidden="true"></div>
+            <div class="hero-avatar-box" id="heroAvatarBox"></div>
+            <div class="avatar-shadow" aria-hidden="true"></div>
+          </div>
+          <div class="hero-meta">
+            <div class="hero-meta-top">
+              <span class="mode-badge" id="resultModeBadge">本地规则引擎（非真 AI）</span>
+              <div class="rank-wrap">
+                <span class="rank-label">RANK</span>
+                <span class="rank-stamp" id="heroRank">S</span>
+              </div>
+            </div>
+            <h1 class="hero-title" id="heroTitle">等待觉醒的赛博勇者</h1>
+            <div class="hero-subline">
+              <span class="chip-class" id="heroClass">见习冒险者</span>
+              <span class="chip-name" id="heroNameDisplay">无名冒险者</span>
+              <span class="power-pill">战力 <strong id="heroPower">----</strong></span>
+            </div>
+            <div class="hero-summary-tag" id="heroSummaryTag">投入今日碎片以解析状态</div>
+          </div>
+        </div>
+
+        <!-- 4 Beveled Segmented RPG Vital Gauges -->
+        <div class="vitals-grid">
+          <div class="vital-item vital-energy">
+            <div class="vital-label">
+              <span class="v-name"><em>HP</em> 精力槽</span>
+              <span class="v-right"><span class="v-state" id="stateEnergy">充沛</span><strong id="valEnergy">0%</strong></span>
+            </div>
+            <div class="vital-track"><div class="vital-fill" id="barEnergy" style="width:0%"></div><div class="vital-ticks"></div></div>
+          </div>
+          <div class="vital-item vital-focus">
+            <div class="vital-label">
+              <span class="v-name"><em>MP</em> 专注魔力</span>
+              <span class="v-right"><span class="v-state" id="stateFocus">凝神</span><strong id="valFocus">0%</strong></span>
+            </div>
+            <div class="vital-track"><div class="vital-fill" id="barFocus" style="width:0%"></div><div class="vital-ticks"></div></div>
+          </div>
+          <div class="vital-item vital-slacking" id="vitalSlackWrap">
+            <div class="vital-label">
+              <span class="v-name"><em>SLK</em> 摸鱼嫌疑度</span>
+              <span class="v-right"><span class="v-state" id="stateSlacking">可控</span><strong id="valSlacking">0%</strong></span>
+            </div>
+            <div class="vital-track"><div class="vital-fill" id="barSlacking" style="width:0%"></div><div class="vital-ticks"></div></div>
+          </div>
+          <div class="vital-item vital-sanity">
+            <div class="vital-label">
+              <span class="v-name"><em>SAN</em> 精神稳定度</span>
+              <span class="v-right"><span class="v-state" id="stateSanity">稳健</span><strong id="valSanity">0%</strong></span>
+            </div>
+            <div class="vital-track"><div class="vital-fill" id="barSanity" style="width:0%"></div><div class="vital-ticks"></div></div>
+          </div>
+        </div>
+
+        <!-- Radar + Buffs -->
+        <div class="mid-split">
+          <div class="radar-card">
+            <div class="sub-head">
+              <span class="sub-dot cyan"></span>
+              <span>六维能力星盘</span>
+            </div>
+            <div class="radar-wrap" id="radarWrap"></div>
+          </div>
+          <div class="buffs-card">
+            <div class="sub-head">
+              <span class="sub-dot violet"></span>
+              <span>BUFF / DEBUFF 芯片墙</span>
+            </div>
+            <div class="buffs-list" id="buffsList"></div>
+          </div>
+        </div>
+
+        <!-- JRPG NPC Dialogue Box -->
+        <div class="npc-terminal">
+          <div class="npc-nameplate" id="npcNameDisplay">毒舌公会接待员·米娅</div>
+          <div class="npc-portrait-frame">
+            <div class="npc-portrait" id="npcPortrait"></div>
+          </div>
+          <div class="npc-body">
+            <div class="npc-head">
+              <span class="npc-role-tag">GUILD COMMENTARY</span>
+              <button type="button" class="mini-btn" id="btnRerollRoast">🔄 换句吐槽</button>
+            </div>
+            <p class="npc-comment" id="npcComment">欢迎来到赛博冒险者公会！把脑子里乱糟糟的待办倒进左侧熔炉，我来帮你拆成好打的副本。</p>
+            <div class="npc-fortune">
+              <span class="fortune-tag">🎴 今日签</span>
+              <span id="npcFortune">宜先砍掉最烦的小怪，忌盯着空白文档发呆。</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Guild Bounty Quests & Loot Inventory -->
+    <section class="panel panel-quests hud-card">
+      <div class="panel-head">
+        <div class="panel-title-wrap">
+          <svg class="sec-ico gold" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M14.5 3.5L16.5 5.5 7.5 14.5 4 16l1.5-3.5L14.5 3.5z"/><path d="M12 6l2 2" stroke-linecap="round"/></svg>
+          <h2>讨伐卷轴</h2>
+        </div>
+        <div class="progress-pill">
+          <span id="questProgressText">主线 0 / 0</span>
+          <div class="mini-prog-track"><div class="mini-prog-fill" id="questProgressFill" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <div class="quests-scroll">
+        <div class="quest-section">
+          <div class="quest-sec-title"><span>🔥 主线讨伐悬赏</span><span class="sec-tip">点击方印斩杀领 XP</span></div>
+          <div class="quest-list" id="mainQuestList">
+            <div class="empty-hint">提炼后将自动拆出主线 BOSS 副本</div>
+          </div>
+        </div>
+
+        <div class="quest-section">
+          <div class="quest-sec-title"><span>🌿 支线日常委托</span><span class="sec-tip">顺手清掉稳心态</span></div>
+          <div class="quest-list" id="sideQuestList">
+            <div class="empty-hint">轻装小事会归类到这里</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fixed 3-Column Inventory Loot Grid (Always visible, never clipped) -->
+      <div class="loot-panel">
+        <div class="quest-sec-title">
+          <span>🎁 掉落战利品</span>
+          <span class="sec-tip" id="lootStatusTip">清完主线解锁</span>
+        </div>
+        <div class="loot-grid" id="lootGrid"></div>
+      </div>
+
+      <div class="add-task-row">
+        <input id="quickTaskInput" type="text" maxlength="60" placeholder="临时任务？回车追加到支线…" />
+        <button type="button" class="mini-btn" id="btnAddTask">➕ 追加</button>
+      </div>
+
+      <div class="quests-actions">
+        <button type="button" class="action-btn" id="btnCopyReport">📋 复制战报</button>
+        <button type="button" class="action-btn action-btn-save" id="btnSaveArchive">💾 存入档案</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: API Config -->
+  <div class="modal-backdrop hidden" id="modalApi" role="dialog" aria-modal="true" aria-labelledby="modalApiTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="modalApiTitle">⚙️ API 与桥接设置</h3>
+        <button type="button" class="modal-close" data-close="modalApi">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="bridge-status-box" id="bridgeStatusBox">正在检测 Edge Gemini 桥接状态…</div>
+
+        <div class="preset-row">
+          <span class="preset-label">一键填充：</span>
+          <button type="button" class="mini-btn" data-preset="deepseek">DeepSeek</button>
+          <button type="button" class="mini-btn" data-preset="siliconflow">硅基流动</button>
+          <button type="button" class="mini-btn" data-preset="gemini">Google Gemini</button>
+        </div>
+
+        <div class="form-field">
+          <label for="apiProvider">接口协议</label>
+          <select id="apiProvider">
+            <option value="openai_compat">OpenAI 兼容接口（DeepSeek / 硅基流动 / 其他）</option>
+            <option value="gemini">Google Gemini 原生接口</option>
+          </select>
+        </div>
+
+        <div class="form-field" id="fieldBaseUrl">
+          <label for="apiBaseUrl">Base URL</label>
+          <input id="apiBaseUrl" type="text" placeholder="https://api.deepseek.com/v1" />
+        </div>
+
+        <div class="form-field">
+          <label for="apiModel">模型名称</label>
+          <input id="apiModel" type="text" placeholder="deepseek-chat" />
+        </div>
+
+        <div class="form-field">
+          <label for="apiKey">API Key（仅存本机浏览器 localStorage，绝不写入项目文件或日志）</label>
+          <input id="apiKey" type="password" placeholder="sk-..." autocomplete="off" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="mini-btn mini-btn-ghost" id="btnClearApi">清除密钥</button>
+        <button type="button" class="btn-primary-sm" id="btnSaveApi">保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Archives -->
+  <div class="modal-backdrop hidden" id="modalArchives" role="dialog" aria-modal="true" aria-labelledby="modalArchivesTitle">
+    <div class="modal-box modal-wide">
+      <div class="modal-head">
+        <h3 id="modalArchivesTitle">📚 冒险档案库</h3>
+        <button type="button" class="modal-close" data-close="modalArchives">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="archive-toolbar">
+          <span class="archive-tip">本地保存最多 30 条历史勇者快照（仅存于本机浏览器）</span>
+          <div class="archive-toolbar-btns">
+            <button type="button" class="mini-btn" id="btnExportArchives">📤 导出 JSON</button>
+            <button type="button" class="mini-btn mini-btn-danger" id="btnClearArchives">🗑️ 清空档案</button>
+          </div>
+        </div>
+        <div class="archive-list" id="archiveList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Poster -->
+  <div class="modal-backdrop hidden" id="modalPoster" role="dialog" aria-modal="true" aria-labelledby="modalPosterTitle">
+    <div class="modal-box modal-poster">
+      <div class="modal-head">
+        <h3 id="modalPosterTitle">📸 SSR 勇者典藏海报</h3>
+        <button type="button" class="modal-close" data-close="modalPoster">✕</button>
+      </div>
+      <div class="modal-body poster-body">
+        <canvas id="posterCanvas" width="1080" height="1360"></canvas>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="action-btn" id="btnPosterCopyText">📋 复制纯文本战报</button>
+        <button type="button" class="btn-primary-sm" id="btnDownloadPoster">⬇️ 下载 PNG 海报</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level Up Overlay -->
+  <div id="levelUpOverlay" class="levelup-overlay hidden" aria-live="polite">
+    <div class="levelup-card">
+      <div class="levelup-glow">⚡ LEVEL UP! ⚡</div>
+      <div class="levelup-num" id="levelUpNum">LV.2</div>
+      <p>恭喜突破瓶颈，勇者基础气场升级！</p>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
