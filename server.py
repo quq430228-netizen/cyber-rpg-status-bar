@@ -18,7 +18,7 @@ BRIDGE_HUB_URL = os.environ.get("GEMINI_BRIDGE_HUB_URL", "http://127.0.0.1:18765
 BRIDGE_HUB_SCRIPT = Path(
     r"C:\Users\azhi\.gemini\antigravity\scratch\edge-gemini-bridge\server\bridge_hub.py"
 )
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 DEFAULT_PORT = 8790
 
 if hasattr(sys.stdout, "reconfigure"):

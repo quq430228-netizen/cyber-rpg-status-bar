@@ -764,6 +764,13 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
   line-height: 1.2;
   color: #fff;
   text-shadow: 0 2px 14px rgba(34, 211, 238, 0.32);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+.hero-title:hover {
+  color: #bae6fd;
+  text-decoration: underline dotted rgba(103, 232, 249, 0.65);
+  text-underline-offset: 4px;
 }
 .hero-subline {
   display: flex;

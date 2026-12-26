@@ -950,7 +950,7 @@
     const h = d.hero || {};
     const v = d.vitals || {};
     return [
-      `🔮【赛博 RPG 状态栏战报 v2.1】`,
+      `🔮【赛博 RPG 状态栏战报 v2.2】`,
       `勇者：${h.name} | 称号：${h.title} (${h.job_class})`,
       `评级：${h.rank} | 战力：${h.combat_power} | 模式：${d.is_real_ai ? "真 AI 提炼" : "本地规则引擎（非真 AI）"}`,
       `状态：HP精力 ${v.energy}%  MP专注 ${v.focus}%  SLK摸鱼 ${v.slacking}%  SAN稳定 ${v.sanity}%`,
@@ -1066,7 +1066,7 @@
     // Header bar
     ctx.fillStyle = "#67e8f9";
     ctx.font = "bold 28px 'Microsoft YaHei UI', sans-serif";
-    ctx.fillText("赛博 RPG 状态栏 v2.1  ·  SSR 典藏卡", 76, 98);
+    ctx.fillText("赛博 RPG 状态栏 v2.2  ·  SSR 典藏卡", 76, 98);
     ctx.textAlign = "right";
     ctx.fillStyle = data.is_real_ai ? "#6ee7b7" : "#fde68a";
     ctx.font = "bold 22px 'Microsoft YaHei UI', sans-serif";
@@ -1265,7 +1265,7 @@
     ctx.fillStyle = "#64748b";
     ctx.font = "19px 'Microsoft YaHei UI', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`赛博 RPG 状态栏 v2.1  ·  零依赖本地运行  ·  ${new Date().toLocaleDateString("zh-CN")}`, W / 2, 1280);
+    ctx.fillText(`赛博 RPG 状态栏 v2.2  ·  零依赖本地运行  ·  ${new Date().toLocaleDateString("zh-CN")}`, W / 2, 1280);
     ctx.textAlign = "left";
   }
 
@@ -1390,6 +1390,22 @@
     });
 
     $("btnAnalyze").addEventListener("click", runAnalyze);
+    $("heroTitle").title = "点击可自定义修改今日勇者称号";
+    $("heroTitle").addEventListener("click", () => {
+      if (!state.currentResult?.hero) return;
+      const next = prompt("输入你想改的今日勇者称号（最多 20 字）：", state.currentResult.hero.title || "");
+      if (next !== null && next.trim()) {
+        state.currentResult.hero.title = next.trim().slice(0, 20);
+        $("heroTitle").textContent = state.currentResult.hero.title;
+        playSound("click");
+        showToast("✨ 勇者称号已更新！");
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        ["modalApi", "modalArchives", "modalPoster"].forEach((id) => closeModal(id));
+      }
+    });
     $("btnRerollRoast").addEventListener("click", rerollRoast);
     $("btnAddTask").addEventListener("click", addQuickTask);
     $("quickTaskInput").addEventListener("keydown", (e) => { if (e.key === "Enter") addQuickTask(); });
