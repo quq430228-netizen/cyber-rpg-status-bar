@@ -5,6 +5,7 @@
     api: "cyber_rpg_status_api_v1",
     profile: "cyber_rpg_status_profile_v1",
     archives: "cyber_rpg_status_archives_v1",
+    session: "cyber_rpg_status_session_v1",
     sound: "cyber_rpg_status_sound_v1",
   };
 
@@ -546,6 +547,37 @@
     return val >= 75 ? "稳健" : val >= 45 ? "波动" : "危急";
   }
 
+  function persistSession() {
+    if (!state.currentResult) {
+      try { localStorage.removeItem(STORAGE_KEYS.session); } catch {}
+      return;
+    }
+    saveJSON(STORAGE_KEYS.session, {
+      rawText: state.currentRawText,
+      result: state.currentResult,
+      npcId: state.npcId,
+      moodId: state.moodId,
+    });
+  }
+
+  function resetCurrentSession() {
+    playSound("click");
+    state.currentResult = null;
+    state.currentRawText = "";
+    persistSession();
+    $("rawInput").value = "";
+    updateCharCount();
+    $("sampleHint").textContent = "Ctrl + Enter 立即提炼";
+    $("statusPlaceholder").classList.remove("hidden");
+    $("mainQuestList").innerHTML = `<div class="empty-hint">提炼后将自动拆出主线 BOSS 副本</div>`;
+    $("sideQuestList").innerHTML = `<div class="empty-hint">轻装小事会归类到这里</div>`;
+    $("lootGrid").innerHTML = "";
+    $("questProgressText").textContent = "主线 0 / 0";
+    $("questProgressFill").style.width = "0%";
+    $("lootStatusTip").textContent = "清完主线解锁";
+    showToast("🔄 已清空当前面板，随时开始新一轮！");
+  }
+
   /* ---- Render Status Dashboard ---- */
   function renderResult(data) {
     if (!data) {
@@ -629,6 +661,7 @@
 
     renderQuests();
     renderLoot();
+    persistSession();
   }
 
   function renderQuests() {
@@ -720,6 +753,7 @@
     saveJSON(STORAGE_KEYS.profile, state.profile);
     renderProfile();
     renderQuests();
+    persistSession();
   }
 
   /* ---- API Calls ---- */
@@ -862,6 +896,7 @@
         $("npcNameDisplay").textContent = data.display_name;
         $("npcComment").textContent = data.comment;
         $("npcFortune").textContent = data.fortune;
+        persistSession();
       }
     } catch {
       showToast("换句吐槽失败，请稍后重试。");
@@ -950,7 +985,7 @@
     const h = d.hero || {};
     const v = d.vitals || {};
     return [
-      `🔮【赛博 RPG 状态栏战报 v2.2】`,
+      `🔮【赛博 RPG 状态栏战报 v2.3】`,
       `勇者：${h.name} | 称号：${h.title} (${h.job_class})`,
       `评级：${h.rank} | 战力：${h.combat_power} | 模式：${d.is_real_ai ? "真 AI 提炼" : "本地规则引擎（非真 AI）"}`,
       `状态：HP精力 ${v.energy}%  MP专注 ${v.focus}%  SLK摸鱼 ${v.slacking}%  SAN稳定 ${v.sanity}%`,
@@ -1066,7 +1101,7 @@
     // Header bar
     ctx.fillStyle = "#67e8f9";
     ctx.font = "bold 28px 'Microsoft YaHei UI', sans-serif";
-    ctx.fillText("赛博 RPG 状态栏 v2.2  ·  SSR 典藏卡", 76, 98);
+    ctx.fillText("赛博 RPG 状态栏 v2.3  ·  SSR 典藏卡", 76, 98);
     ctx.textAlign = "right";
     ctx.fillStyle = data.is_real_ai ? "#6ee7b7" : "#fde68a";
     ctx.font = "bold 22px 'Microsoft YaHei UI', sans-serif";
@@ -1265,7 +1300,7 @@
     ctx.fillStyle = "#64748b";
     ctx.font = "19px 'Microsoft YaHei UI', sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`赛博 RPG 状态栏 v2.2  ·  零依赖本地运行  ·  ${new Date().toLocaleDateString("zh-CN")}`, W / 2, 1280);
+    ctx.fillText(`赛博 RPG 状态栏 v2.3  ·  零依赖本地运行  ·  ${new Date().toLocaleDateString("zh-CN")}`, W / 2, 1280);
     ctx.textAlign = "left";
   }
 
@@ -1397,6 +1432,7 @@
       if (next !== null && next.trim()) {
         state.currentResult.hero.title = next.trim().slice(0, 20);
         $("heroTitle").textContent = state.currentResult.hero.title;
+        persistSession();
         playSound("click");
         showToast("✨ 勇者称号已更新！");
       }
@@ -1411,6 +1447,7 @@
     $("quickTaskInput").addEventListener("keydown", (e) => { if (e.key === "Enter") addQuickTask(); });
     $("btnCopyReport").addEventListener("click", copyReport);
     $("btnSaveArchive").addEventListener("click", saveCurrentArchive);
+    $("btnResetSession").addEventListener("click", resetCurrentSession);
 
     document.querySelectorAll("[data-close]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(btn.dataset.close));
@@ -1522,6 +1559,19 @@
     renderProfile();
     updateArchiveBadge();
     bindEvents();
+
+    const savedSession = loadJSON(STORAGE_KEYS.session, null);
+    if (savedSession && savedSession.result) {
+      state.currentRawText = savedSession.rawText || "";
+      state.npcId = savedSession.npcId || state.npcId;
+      state.moodId = savedSession.moodId || state.moodId;
+      if (state.currentRawText) {
+        $("rawInput").value = state.currentRawText;
+        updateCharCount();
+      }
+      renderResult(savedSession.result);
+    }
+
     loadStatus();
   }
 

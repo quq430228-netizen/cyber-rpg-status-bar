@@ -1271,7 +1271,7 @@ button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-
 }
 .add-task-row input:focus { border-color: var(--cyan); }
 
-.quests-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.quests-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 .action-btn {
   border: 1px solid rgba(103, 232, 249, 0.42);
   background: linear-gradient(180deg, rgba(22, 34, 66, 0.92), rgba(10, 16, 36, 0.96));
